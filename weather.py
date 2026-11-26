@@ -43,10 +43,17 @@ def get_weather(city):
 
     try:
         response = requests.get(url, params=params, timeout=5)
-        
+
         # raise_for_status выбросит ошибку для 4xx/5xx кодов
         response.raise_for_status()
         data = response.json()
+
+        # --- Проверка: API вернул именно тот город, который ввели? ---
+        actual_city = data.get('location', {}).get('name', '')
+        if actual_city.lower() != city.strip().lower():
+            print(f"Город «{city}» не найден. Проверьте написание.")
+            return
+        # ------------------------------------------------------------
 
         current = data.get('current')
         if not current:
@@ -66,7 +73,7 @@ def get_weather(city):
         # Сохраняем в историю
         history = load_history()
         history.append({
-            'city': city,
+            'city': actual_city,          # сохраняем фактическое название
             'temp': temp,
             'desc': desc,
             'humidity': humidity,
@@ -76,7 +83,7 @@ def get_weather(city):
 
         # Выводим результат
         time_str = datetime.fromtimestamp(timestamp).strftime('%d.%m.%Y %H:%M')
-        print(f"\nПогода в {city}:")
+        print(f"\nПогода в {actual_city}:")
         print(f" Температура: {temp}°C")
         print(f" Описание: {desc}")
         print(f" Влажность: {humidity}%")
@@ -88,11 +95,11 @@ def get_weather(city):
         status = e.response.status_code
         error_data = e.response.json() if e.response.content else {}
         msg = error_data.get('error', {}).get('message', 'Неизвестная ошибка HTTP')
-        
+
         if status == 401:
             print("Ошибка: неверный API‑ключ (401). Проверьте .env файл.")
         elif status == 400:
-            print("Город не найден (400).")
+            print(f"Город «{city}» не найден. Проверьте написание.")
         else:
             print(f"Ошибка API ({status}): {msg}")
     except requests.exceptions.RequestException as e:
@@ -128,7 +135,7 @@ def show_stats():
     else:
         cities_str = ", ".join(most_frequent_cities)
         print(f" Самые частые города (по {max_count} раз): {cities_str}")
-    
+
     print(f" Средняя температура: {avg_temp:.1f}°C")
     print(f" Всего запросов: {len(history)}")
 
@@ -162,3 +169,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    
